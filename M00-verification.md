@@ -129,3 +129,40 @@ The corrected archive contains the same five public package files. Its local int
 - **L5**. Standalone browser and packed commands build their own prerequisites. CI runs both checks after one build. Browser preview ports 4173 and 6006 must be free.
 - **L6 and L7**. Deferred as non-blocking maintenance observations. The remediation request identified them by ID.
 - Browser coverage is Chromium-only. Packed peer coverage uses React 19.3.1 and React DOM 19.3.1 and covers one version within the advertised React 19 range. Accessibility coverage is limited to the M00 fixtures.
+
+## Foundation completion and educational readiness
+
+### Audit and implementation
+
+Current work started from the clean PR #45 head `7d98edd6c81fa1cf3378ff2c7f66dc298650c430`. PR #45 was an open draft with successful checks and zero visible GitHub reviews, comments or review threads at the start of this pass. The earlier independent manual review was supplied separately. The accepted curriculum amendment adds LS01–LS07 between EP002 and EP003 and preserves all nine IDs. The audit used the current blueprint and curriculum, DS06 and DS07, the approved issue #8 architecture, and the carry-forward DS04 constraints. [Series Blueprint](https://app.notion.com/42bdd0b9a26781ce9f75cd94a69e9d5e) · [Updated Curriculum](https://app.notion.com/42cdd0b9a26781c4a7d1ebf8a3f32376) · [Architecture](https://github.com/FoushWare/beyond-ui/issues/8#issuecomment-7471921943)
+
+The workspace, library and export contracts, reference app, Storybook, lint, formatting, CI, agent instructions and test infrastructure already covered the engineering requirements. Fresh packed verification at the start of this pass confirmed the previous M1 fix. M1 and L1–L5 are resolved by the remediation above. L6 and L7 remain deferred and non-blocking. The teaching gaps were a runnable introduction comparison and a repeatable evidence trail for the setup episodes.
+
+The source changes are eight isolated lab files under `examples/season-01/introduction`, including a dedicated TypeScript config and Chromium checks. Documentation changes include the root README link, the [educational readiness matrix](education/README.md), nine manifests under `education/episodes`, and this report. The production package, workspace membership, lockfile and normal build or test entry points required no changes. The intentionally ambiguous fixture is only loaded by the opt-in lab. Production tokens, components, video assets and later milestones remain deferred by design.
+
+### Verification on the educational source revision
+
+Verified source commit `8b043cfc7de05447abdd5f1f6fdc0ec443718642`. The subsequent reporting commit adds only documentation. Local runs used macOS 26.6.2 ARM64, Node 24.22.3, pnpm 10.33.0, npm 10.9.4, TypeScript 5.9.3 and Playwright 1.64.1 with Chrome Headless Shell 156.0.8078.4.
+
+| Command                                                                                                               | Exit   | Observed result                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile`                                                                                      | 0      | All four workspace projects accepted the lockfile                                                                               |
+| `pnpm format:check` and `pnpm lint`                                                                                   | 0 each | Formatting and lint passed                                                                                                      |
+| `pnpm typecheck`                                                                                                      | 0      | Declaration emission and workspace and test source type checks passed                                                           |
+| `pnpm test`                                                                                                           | 0      | 1 unit test passed                                                                                                              |
+| `pnpm exec playwright install --only-shell chromium`                                                                  | 0      | Pinned Chromium available                                                                                                       |
+| `npm_config_prefer_offline=true pnpm test:integration`                                                                | 0      | 3 production builds, 3 foundation browser tests, 2 axe scans with zero violations and 1 independent tarball install passed      |
+| `npm_config_prefer_offline=true pnpm test:packed` on the starting PR head                                             | 0      | Pinned TypeScript passed Bundler and NodeNext. ESM, CSS, archive contents, consumer React and JSX runtime resolution all passed |
+| [Shared workspace and package-boundary demo](education/README.md#shared-workspace-and-package-boundary-demonstration) | 0      | Resolved the physical workspace library entry and reproduced `ERR_PACKAGE_PATH_NOT_EXPORTED` for the private source path        |
+| `pnpm exec tsc -p examples/season-01/introduction/tsconfig.json`                                                      | 0      | Compiled the lab and confirmed its expected rejected legacy props                                                               |
+| `pnpm exec playwright test --config examples/season-01/introduction/playwright.config.ts`                             | 0      | 4 Chromium tests passed, one for the Boolean ambiguity and three for accessible names and Enter/Space form submission           |
+
+Startup probes for `pnpm dev` and `pnpm storybook` both returned HTTP 200 with the expected HTML, and the probe exited 0 after stopping the servers. All nine manifests and their relative links were checked.
+
+The integration tarball matched the remediation integrity above. The build guard inspected Rollup module IDs and the packed runtime resolved the peer and JSX runtime from the independent consumer. The strict packed TypeScript checks validated the ESM and CSS subpaths under both module-resolution modes. Browser and accessibility coverage remains fixture-level and Chromium-only, Windows remains unverified, and React peer verification covers React 19.3.1. The education checks are opt-in. PR #45 tracks hosted verification of the final reporting commit.
+
+### Milestone and human decisions
+
+Issues #1 and #8–#14 were open at audit. Issue #8 records the architecture and scope, and the acceptance mapping above covers #9–#14. The frozen install, typecheck, package export and tarball contract, app and Storybook builds, unit and browser tests, lint and formatting, CI workflow and repository documentation supply the engineering evidence. Educational requirements and remaining work for EP001–EP002 and LS01–LS07 are in the [matrix and manifests](education/README.md). Dependency pins and package boundaries were preserved.
+
+**Engineering readiness** READY_FOR_HUMAN_REVIEW. **Educational readiness** READY_FOR_EPISODE_DEVELOPMENT. Human review and approval of the PR and milestone remain pending. Curriculum renumbering, later milestone work and video production have their own approval and development processes.

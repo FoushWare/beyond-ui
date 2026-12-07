@@ -36,6 +36,10 @@ The verification commands build fresh artifacts. Use `pnpm test:integration` to 
 
 [The M00 verification report](M00-verification.md) records the dependency constraints, executed checks and issue coverage. [AGENTS.md](AGENTS.md) defines the milestone and review gates.
 
+## Educational examples
+
+The [M00 educational readiness matrix](education/README.md) links the nine episode manifests, the isolated Introduction lab, and runnable walkthroughs for the Library Setup chapters. The lab has its own opt-in type and Chromium checks.
+
 ## Later milestone gates
 
 - DS04 and M01 cover scoped native CSS tokens, light/dark/system changes, first paint and hydration, RTL/LTR independently of language, Arabic and Latin rendering and font licensing, state contrast, zoom, and reduced motion.
