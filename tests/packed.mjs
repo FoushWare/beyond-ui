@@ -3,6 +3,7 @@ import console from "node:console";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -10,7 +11,8 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, sep } from "node:path";
+import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 
 const root = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
@@ -21,27 +23,52 @@ const versions = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 ).devDependencies;
 
+// Keep npm registry, authentication, certificate and proxy settings intact.
+const pnpmLifecycleSettings =
+  /^(?:pnpm_.+|init_cwd|node_path|npm_(?:command|execpath|node_execpath|lifecycle_.+|config_(?:npm_globalconfig|strict_peer_dependencies|verify_deps_before_run|_jsr_registry)))$/i;
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([name]) => !pnpmLifecycleSettings.test(name.replaceAll("-", "_")),
+  ),
+);
+
 function run(command, args, options = {}) {
   console.log("$", command, ...args);
   return execFileSync(command, args, {
     cwd: consumer,
+    env,
     stdio: "inherit",
     ...options,
   });
 }
 
+function npm(args, options) {
+  if (process.platform !== "win32") return run("npm", args, options);
+
+  // Node's Windows distribution installs npm next to npm.cmd. Invoke its JS
+  // entry with Node so paths and arguments never pass through cmd.exe.
+  const npmCli = [
+    dirname(process.execPath),
+    ...(process.env.PATH ?? "").split(delimiter).filter(isAbsolute),
+  ]
+    .map((directory) => join(directory, "node_modules/npm/bin/npm-cli.js"))
+    .find(existsSync);
+  assert.ok(
+    npmCli,
+    "Could not locate npm-cli.js in the Node installation or PATH",
+  );
+  return run(process.execPath, [npmCli, ...args], options);
+}
+
 try {
-  assert.ok(relative(root, consumer).startsWith(".." + sep));
+  const location = relative(root, consumer);
+  assert.ok(isAbsolute(location) || location.startsWith(".." + sep));
   cpSync(join(root, "tests/consumer"), consumer, { recursive: true });
   const [archive] = JSON.parse(
-    run(
-      "npm",
-      ["pack", "--ignore-scripts", "--json", join(root, "packages/ui")],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "inherit"],
-      },
-    ),
+    npm(["pack", "--ignore-scripts", "--json", join(root, "packages/ui")], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+    }),
   );
   const expected = [
     "dist/index.d.ts",
@@ -67,7 +94,7 @@ try {
     "vite",
     "@types/node",
   ];
-  run("npm", [
+  npm([
     "install",
     "--strict-peer-deps",
     "--engine-strict",
@@ -77,10 +104,16 @@ try {
     "./" + archive.filename,
     ...tools.map((name) => `${name}@${versions[name]}`),
   ]);
-  run("npm", ["ls", "@beyond-ui/ui", "react", "react-dom"]);
-  run("node", ["--experimental-import-meta-resolve", "verify.mjs"]);
-  run("npm", ["exec", "--no", "--", "tsc"]);
-  run("npm", ["exec", "--no", "--", "vite", "build"]);
+  npm(["ls", "@beyond-ui/ui", "react", "react-dom"]);
+  run(process.execPath, ["--experimental-import-meta-resolve", "verify.mjs"]);
+  const tsc = join(consumer, "node_modules/typescript/bin/tsc");
+  run(process.execPath, [tsc, "--version"]);
+  run(process.execPath, [tsc, "-p", "tsconfig.json"]);
+  run(process.execPath, [tsc, "-p", "tsconfig.nodenext.json"]);
+  run(process.execPath, [
+    join(consumer, "node_modules/vite/bin/vite.js"),
+    "build",
+  ]);
 
   const assets = join(consumer, "dist/assets");
   const css = readdirSync(assets)

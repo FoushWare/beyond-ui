@@ -1,5 +1,4 @@
 import type { ReactElement } from "react";
-import "./styles.css";
 
 export function renderFoundationStatus(): ReactElement {
   return (

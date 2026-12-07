@@ -18,11 +18,25 @@ const manifest = JSON.parse(
 );
 assert.deepEqual(manifest.peerDependencies, { react: "^19.0.0" });
 assert.equal(manifest.dependencies?.react, undefined);
+assert.equal(manifest.dependencies?.["react-dom"], undefined);
 assert.deepEqual(manifest.sideEffects, ["**/*.css"]);
 
 const installedReact = new URL(import.meta.resolve("react"));
 assert.equal(import.meta.resolve("react", entry), installedReact.href);
-assert.match(readFileSync(entry, "utf8"), /from\s*["']react\/jsx-runtime["']/);
+assert.equal(
+  import.meta.resolve("react/jsx-runtime", entry),
+  import.meta.resolve("react/jsx-runtime"),
+);
+const javascript = readFileSync(entry, "utf8");
+assert.match(javascript, /from\s*["']react\/jsx-runtime["']/);
+assert.doesNotMatch(javascript, /\.css["']/);
+assert.doesNotMatch(
+  readFileSync(
+    new URL(manifest.exports["."].types, new URL("../", entry)),
+    "utf8",
+  ),
+  /\.css["']/,
+);
 assert.match(
   readFileSync(
     new URL(import.meta.resolve("@beyond-ui/ui/styles.css")),

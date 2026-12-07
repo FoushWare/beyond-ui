@@ -38,7 +38,9 @@ Exact version metadata was read from the npm registry. The table lists Node engi
 
 The effective Vite peer intersection is Vite 6, 7 or 8 across the React plugin, Storybook framework and builder, and Vitest. The selected shared version is 7.3.8. React DOM requires React `^19.3.1`, and React DOM’s declarations require React types `^19.3.0`. The library advertises the React 19 line as its only peer. React DOM is used by the fixtures and the packed consumer.
 
-## Execution
+## Original implementation verification
+
+The execution and archive evidence below this heading applies to the originally reviewed commit `457527ec58e1ed593c0beeed34f7ee6e0442aa3d`. The remediation results appear at the end of this report.
 
 Local environment was macOS 26.6.2 ARM64 with Git 2.50.1, Node 24.22.3, pnpm 10.33.0 and npm 11.19.1. The clean install used a separate copy of the staged files with no `node_modules` and reused the local pnpm store.
 
@@ -92,3 +94,38 @@ The consumer pins direct packages and resolves transitive dependencies afresh. n
 | #12   | Vitest and React Testing Library passed 1 test. Type checks passed, and Chromium passed 3 smoke tests with 2 axe scans                  | Pending human review |
 | #13   | ESLint and Prettier passed locally. Read-only Actions verification is configured with the same commands                                 | Pending human review |
 | #14   | Technical README, canonical agent rules, manual Claude Code entry point and verification evidence are present                           | Pending human review |
+
+## Independent review remediation
+
+### M1 packed-package reproduction
+
+On macOS ARM64 with Node 24.22.3 and pnpm 10.33.0, `pnpm --filter @beyond-ui/ui build` rebuilt the reviewed revision. In a fresh directory outside the workspace, `npm pack --ignore-scripts <ui-package-directory>` produced the original archive above. A strict-peer npm install used that tarball with TypeScript 5.9.3, React/React DOM 19.3.1 and the pinned React types. Build, pack, install and compiler version checks each exited 0. The fixture used `"type": "module"` and enabled `noUncheckedSideEffectImports`.
+
+| Command in the original consumer                                                                                                                          | Exit | Result                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------ |
+| `node node_modules/typescript/bin/tsc -p tsconfig.json --skipLibCheck false`                                                                              | 0    | Bundler accepted the relative stylesheet import in the declaration |
+| `node node_modules/typescript/bin/tsc -p tsconfig.json --module NodeNext --moduleResolution NodeNext --skipLibCheck false --noUncheckedSideEffectImports` | 2    | TS2307 at `dist/index.d.ts(2,8)` for `./styles.css`                |
+
+The UI build now copies CSS and its explicit export declaration independently of the library source entry. The packed test asserts the JavaScript and root declaration have no CSS import. Both type checks compile the same ESM fixture, including the explicit CSS subpath, with library checking and unchecked side-effect import validation enabled.
+
+### Corrected checks
+
+| Command                                                                                    | Exit   | Result                                                                                                    |
+| ------------------------------------------------------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile`                                                           | 0      | All four projects accepted the existing lockfile                                                          |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck`                                         | 0 each | Formatting, lint and workspace declaration/type checks passed                                             |
+| `pnpm test`                                                                                | 0      | 1 test passed                                                                                             |
+| `pnpm exec playwright install --only-shell chromium`                                       | 0      | Chromium Headless Shell 156.0.8078.4 available                                                            |
+| `npm_config_prefer_offline=true pnpm test:integration`                                     | 0      | 3 builds, 3 browser tests, 2 axe scans with zero violations, and 1 independent packed installation passed |
+| `node <consumer-tsc> -p tsconfig.json` and `node <consumer-tsc> -p tsconfig.nodenext.json` | 0 each | TypeScript 5.9.3 checked the root and explicit CSS export in both modes                                   |
+| `node <consumer-vite> build`                                                               | 0      | Consumer production CSS retained the foundation rule                                                      |
+
+The corrected archive contains the same five public package files. Its local integrity was `sha512-/RqVVCHlDL5likl1ADPqpnZ6cpxKPHb1jAEq7qnrCtYglgaZ52raXNLtszetcwWH9mrxGfBkWff/fvoiOx8QLg==`. The runtime check resolved physical tarball files, verified that React and its JSX runtime resolve to the consumer install, and rendered with consumer React DOM.
+
+### Other findings and limits
+
+- **L1 and L2**. Vite externalizes React and React DOM roots and subpaths. React remains the sole peer. The build checks rendered Rollup module IDs for bundled React and React DOM modules. A negative test removed the external rule in a temporary Vite config. The build correctly exited 1 and identified the bundled React JSX runtime.
+- **L3 and L4**. The packed runner invokes installed JavaScript CLI entry points directly, with no shell interpolation. On Windows it locates npm's JavaScript entry in the Node installation or an absolute PATH directory. Windows execution remains unverified. The runner drops pnpm lifecycle settings and `NODE_PATH`, preserves registry, proxy and certificate configuration, and checks the installed entry path from outside the workspace.
+- **L5**. Standalone browser and packed commands build their own prerequisites. CI runs both checks after one build. Browser preview ports 4173 and 6006 must be free.
+- **L6 and L7**. Deferred as non-blocking maintenance observations. The remediation request identified them by ID.
+- Browser coverage is Chromium-only. Packed peer coverage uses React 19.3.1 and React DOM 19.3.1 and covers one version within the advertised React 19 range. Accessibility coverage is limited to the M00 fixtures.

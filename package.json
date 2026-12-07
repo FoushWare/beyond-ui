@@ -12,11 +12,12 @@
     "storybook": "pnpm --filter @beyond-ui/ui build && pnpm --filter @beyond-ui/storybook dev",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "pnpm --filter @beyond-ui/ui build:types && pnpm -r typecheck && tsc --noEmit",
+    "typecheck": "pnpm --filter @beyond-ui/ui build:contracts && pnpm -r typecheck && tsc --noEmit",
     "test": "vitest run",
     "build": "pnpm -r build",
-    "test:browser": "playwright test",
-    "test:packed": "node tests/packed.mjs"
+    "test:browser": "pnpm build && playwright test",
+    "test:packed": "pnpm --filter @beyond-ui/ui build && node tests/packed.mjs",
+    "test:integration": "pnpm build && playwright test && node tests/packed.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
